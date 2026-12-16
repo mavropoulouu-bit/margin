@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Margin — monthly ledger</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1120px;padding:3vw 5vw;background:#fcf8ff;color:#40344f;font:16px Arial,sans-serif}header,nav,.line,section,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{border-bottom:3px solid;padding-bottom:18px}strong{font:italic bold 40px Georgia;letter-spacing:-2px}button,input,select{font:inherit;color:inherit;padding:10px;border:1px solid #bfaecf;background:transparent;border-radius:3px;max-width:100%}button{cursor:pointer}button:hover,button.active{background:#f1e7fc}.ink{background:#efbad6;color:#40344f;border-color:#efbad6}.ink:hover{background:#e8a5c9}h1{font:normal clamp(38px,7vw,74px) Georgia;letter-spacing:-.05em;margin:8px 0 16px}small,label{font: bold 12px monospace;letter-spacing:1px;text-transform:uppercase}main{display:grid;grid-template-columns:1fr 1fr;gap:5%;padding:36px 0 44px}article{min-width:0}h2{font:normal 27px Georgia;margin:0 0 14px}#band{display:flex;height:22px;margin:12px 0 16px;background:#eee6f6}#band i{border-right:2px solid #fcf8ff}#legend button{display:flex;width:100%;align-items:center;gap:8px;text-align:left;border:0;border-bottom:1px solid #e5dbee;padding:8px 4px}em{width:12px;height:12px}b{margin-left:auto;font-variant-numeric:tabular-nums}section,footer{border-top:1px solid;padding:18px 0}section h2{margin:0}#rows>div{display:grid;grid-template-columns:60px 1fr 20% auto 36px;gap:12px;align-items:center;padding:11px 0;border-top:1px solid #e5dbee;overflow-wrap:anywhere}#rows button{padding:6px}footer,p{font-size:14px;line-height:1.55}dialog{border:1px solid;background:#fcf8ff;color:inherit;width:min(420px,95vw);padding:26px}dialog::backdrop{background:#43325288}form input,form select{display:block;width:100%;margin:5px 0 16px;font:16px Arial}#notice{background:#ffe4d5;padding:10px}#trend{display:flex;align-items:end;gap:6px;height:130px;border-bottom:1px solid}#trend button{flex:1;padding:0;border:0;height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;font:12px monospace}#trend i{width:70%;background:#bca9ed;min-height:1px;margin:5px}#trend .active i{background:#ef9dc1}#trend button span{padding:4px}#trend{margin-top:22px}#totals{font:15px monospace}#scope{margin-top:16px} @media(max-width:750px){main{display:block;padding:24px 0}article+article{margin-top:32px}#rows>div{grid-template-columns:45px 1fr auto 34px;font-size:14px;gap:6px}#rows small{display:none}nav{gap:4px}button{font-size:14px}strong{font-size:34px}}
+strong{color:#765596}#net{color:#65478b}#trend .active{background:#ffedf5}#legend button.active{background:#e2f6ef}button,input,select{border-radius:9px}.ink{font-weight:bold}#band{border-radius:6px;overflow:hidden}</style>
+<header><strong>Margin.</strong><nav><select id="book" aria-label="Ledger"><option value="demo">Sample ledger</option><option value="mine">My ledger</option></select><button id="add" class="ink">+ Add entry</button></nav></header>
+<div id="scope" class="line"><input type="month" id="month" min="1900-01" max="9999-12" aria-label="Month"><small id="mode"></small></div>
+<p id="notice" hidden></p>
+<main><article><small>Net this month</small><h1 id="net"></h1><div id="totals"></div><div id="trend"></div><p id="detail" aria-live="polite"></p></article>
+<article><h2>Where it went</h2><div id="band"></div><div id="legend"></div></article></main>
+<section><h2 id="heading">Entries</h2><nav><input id="search" type="search" placeholder="Search entries" aria-label="Search entries"><button id="clear">Clear filters</button></nav></section>
+<div id="rows"></div>
+<footer>Saved in this browser only. Clearing browser data can erase entries.<button id="export">Export ledger · SQLite SQL</button></footer>
+<dialog id="modal"><form id="form"><h2>New entry</h2><label>Description<input name="memo" required maxlength="70" pattern=".*\S.*"></label><label>Amount (€)<input name="amount" type="number" step=".01" min=".01" max="9999999" required></label><label>Date<input name="day" type="date" min="1900-01-01" max="9999-12-31" required></label><label>Category<select name="category"><option>Income</option><option>Housing</option><option>Food</option><option>Travel</option><option>Leisure</option><option>Other</option></select></label><div class="line"><button type="button" id="cancel">Cancel</button><button class="ink">Save entry</button></div></form></dialog>
+<script>
+const $=id=>document.getElementById(id), colors={Housing:'#bfa9ee',Food:'#f5abc8',Travel:'#ffda99',Leisure:'#96d8cb',Other:'#aacaf5'}
+const pad=n=>String(n).padStart(2,'0'), now=new Date(), ym=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)
+function offset(m,n){let [y,k]=m.split('-').map(Number);return ym(new Date(y,k-1+n,1))}
+function sample(m){return [0,-1,-2,-3,-4,-5].flatMap((n,i)=>[['Pay','Income',175000],['Rent','Housing',65000],['Groceries','Food',[15834,24670,19200,22450,18500,14170][i]],['Train pass','Travel',3800+i*500],['Books','Leisure',2450+i*850],['Coffee','Food',420],['Phone','Other',1790]].map(([memo,category,cents],j)=>({memo,category,cents,day:offset(m,n)+'-'+pad(j*3+1)})))}
+function total(list,income=false){return list.reduce((s,x)=>s+((x.category==='Income')===income?x.cents:0),0)}
+function sql(list){
+const q=s=>"'"+s.replaceAll("'","''")+"'"
+return ['BEGIN;','CREATE TABLE entries (id INTEGER PRIMARY KEY, day TEXT NOT NULL, memo TEXT NOT NULL, category TEXT NOT NULL, cents INTEGER NOT NULL CHECK(cents>0));',...list.map(x=>'INSERT INTO entries(day,memo,category,cents) VALUES ('+[q(x.day),q(x.memo),q(x.category),Number(x.cents)].join(',')+');'),'COMMIT;',`SELECT substr(day,1,7) AS month, SUM(CASE WHEN category='Income' THEN cents ELSE -cents END)/100.0 AS net_eur FROM entries GROUP BY month ORDER BY month;
+SELECT substr(day,1,7) AS month, category, SUM(cents)/100.0 AS spent_eur FROM entries WHERE category <> 'Income' GROUP BY month, category ORDER BY month, spent_eur DESC;`].join('\n')
+}
+const money=n=>(n/100).toLocaleString('en-IE',{style:'currency',currency:'EUR'}), node=(tag,text='')=>{let e=document.createElement(tag);e.textContent=text;return e}
+let data=[],filter='',key
+const sessionBooks={}
+$('month').value=ym(now)
+function warn(){ $('notice').hidden=false;$('notice').textContent='Storage unavailable. Changes last only until you refresh. Export before leaving.' }
+function load(){key='margin-v1-'+$('book').value;let demo=$('book').value==='demo';$('mode').textContent=demo?'Fictional data · sample ledger':'Personal ledger';data=demo?sample(ym(now)):[];try{let saved=localStorage.getItem(key);if(saved)data=JSON.parse(saved)}catch{warn()}if(sessionBooks[key])data=sessionBooks[key];reset()}
+function save(){sessionBooks[key]=data;try{localStorage.setItem(key,JSON.stringify(data))}catch{warn()}render()}
+function reset(){filter='';$('search').value='';render()}
+function render(){
+let m=$('month').value||ym(now),at=k=>data.filter(x=>x.day.slice(0,7)===k),list=at(m),spent=total(list),income=total(list,true)
+$('net').textContent=money(income-spent);$('totals').textContent=money(income)+' in  /  '+money(spent)+' out'
+let months=[-5,-4,-3,-2,-1,0].map(n=>offset(m,n)),vals=months.map(k=>total(at(k)))
+$('trend').replaceChildren();$('detail').textContent='Monthly spending · '+m+' · '+money(spent)
+months.forEach((k,i)=>{let b=node('button'),bar=node('i');bar.style.height=80*vals[i]/Math.max(...vals,1)+'%';b.title=k+' · '+money(vals[i]);b.setAttribute('aria-label',b.title);b.append(bar,node('span',new Date(k+'-01T12:00').toLocaleString('en',{month:'short'})));if(i===5)b.className='active';b.onfocus=b.onmouseenter=()=>$('detail').textContent='Monthly spending · '+b.title;b.onclick=()=>{$('month').value=k;reset()};$('trend').append(b)})
+$('legend').replaceChildren();$('band').replaceChildren()
+for(let [name,color] of Object.entries(colors)){let amount=total(list.filter(x=>x.category===name)),bar=node('i'),b=node('button'),dot=node('em');bar.style.width=100*amount/(spent||1)+'%';bar.style.background=dot.style.background=color;if(amount)$('band').append(bar);b.append(dot,name,node('b',money(amount)));if(filter===name)b.className='active';b.onclick=()=>{filter=filter===name?'':name;render()};$('legend').append(b)}
+$('heading').textContent=filter||'Entries';$('rows').replaceChildren()
+for(let x of list.sort((a,b)=>b.day.localeCompare(a.day))){if((filter&&x.category!==filter)||!(x.memo+' '+x.category).toLowerCase().includes($('search').value.toLowerCase()))continue
+let row=node('div'),del=node('button','×');del.setAttribute('aria-label','Delete '+x.memo);del.onclick=()=>{if(confirm('Delete '+x.memo+'?')){data=data.filter(v=>v!==x);save()}};row.append(node('span',x.day.slice(-2)),node('span',x.memo),node('small',x.category),node('b',(x.category==='Income'?'+':'−')+money(x.cents)),del);$('rows').append(row)}
+if(!$('rows').children.length)$('rows').append(node('p','No entries match this view.'))
+}
+$('add').onclick=()=>{$('form').reset();$('form').elements.day.value=($('month').value||ym(now))+'-'+($('month').value===ym(now)?pad(now.getDate()):'01');$('modal').showModal()}
+$('cancel').onclick=()=>$('modal').close()
+$('form').onsubmit=e=>{e.preventDefault();let {memo,amount,day,category}=Object.fromEntries(new FormData(e.target));data.push({memo:memo.trim(),day,category,cents:Math.round(Number(amount)*100)});$('modal').close();$('month').value=day.slice(0,7);filter='';$('search').value='';save()}
+$('book').onchange=load;$('month').onchange=reset;$('search').oninput=render;$('clear').onclick=reset
+$('export').onclick=()=>{let a=node('a');a.href=URL.createObjectURL(new Blob([sql(data)],{type:'text/plain'}));a.download='margin-'+$('book').value+'.sql';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+load()
+</script></html>
